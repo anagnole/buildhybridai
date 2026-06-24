@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+.DS_Store
+*.log
+
+# Generated clinical documents (regenerated at runtime)
+data/documents/*
+!data/documents/.gitkeep
