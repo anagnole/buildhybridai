@@ -6,6 +6,9 @@ The assistant exposes 18 clinical tools (patient lookup, cohort queries, lab agg
 
 A ready-to-run **200-patient graph ships in the repo** (`data/ehr-tier200.kuzu`), so the app works on a fresh clone with no data pipeline.
 
+[![Demo](docs/demo-screenshot.png)](https://youtu.be/X7BhfGabk70)
+> **[Watch the demo](https://youtu.be/X7BhfGabk70)** — Streaming chat with graph retrieval, document generation, and multi-model support.
+
 ## Quick start
 
 ```bash
