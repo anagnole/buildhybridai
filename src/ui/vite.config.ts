@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   root: "src/ui",
+  envDir: "../..",
   plugins: [react()],
   build: {
     outDir: "../../dist/ui",
@@ -12,8 +13,7 @@ export default defineConfig({
     port: 4401,
     proxy: {
       "/api": {
-        target: "http://localhost:4400",
-        ws: true,
+        target: "http://127.0.0.1:4400",
       },
     },
   },

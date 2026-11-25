@@ -1,10 +1,15 @@
 import React from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { PrivacyReport } from "./PrivacyReport.js";
+import type { TurnReport } from "../lib/assistant/agent.js";
 
 interface Props {
   role: "user" | "assistant";
   content: string;
+  report?: TurnReport;
+  error?: boolean;
+  cancelled?: boolean;
 }
 
 const DOC_PATTERN = /\[DOCUMENT:([^\]]+)\]/g;
@@ -33,11 +38,11 @@ function DocumentButton({ filename }: { filename: string }) {
   );
 }
 
-export function ChatMessage({ role, content }: Props) {
+export function ChatMessage({ role, content, report, error, cancelled }: Props) {
   if (role === "user") {
     return (
-      <div className="chat-message user">
-        <div className="chat-message-label">You</div>
+      <div className={`chat-message user${cancelled ? " cancelled" : ""}`}>
+        <div className="chat-message-label">{cancelled ? "You · not sent" : "You"}</div>
         <div className="chat-message-bubble">
           <p>{content}</p>
         </div>
@@ -77,13 +82,14 @@ export function ChatMessage({ role, content }: Props) {
   }
 
   return (
-    <div className="chat-message assistant">
+    <div className={`chat-message assistant${error ? " error" : ""}`}>
       <div className="chat-message-label">EHR Assistant</div>
       <div className="chat-message-bubble">
         {parts.length > 0 ? parts : (
           <Markdown remarkPlugins={[remarkGfm]}>{content}</Markdown>
         )}
       </div>
+      {report && <PrivacyReport report={report} />}
     </div>
   );
 }

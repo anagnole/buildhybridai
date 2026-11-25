@@ -9,15 +9,12 @@
     "ui": "npm run ui:build && tsx src/api/server.ts"
   },
   "dependencies": {
-    "@anagnole/claude-cli-wrapper": "^0.3.1",
-    "@fastify/cors": "^11.2.0",
     "@fastify/static": "^9.0.0",
-    "@fastify/websocket": "^11.2.0",
-    "@modelcontextprotocol/sdk": "^1.29.0",
     "@vitejs/plugin-react": "^6.0.1",
     "concurrently": "^9.2.1",
     "docx": "^9.6.1",
     "fastify": "^5.8.2",
+    "firebase": "^13.4.0",
     "graphology": "^0.26.0",
     "graphology-layout-forceatlas2": "^0.10.1",
     "graphology-layout-noverlap": "^0.4.2",
@@ -35,5 +32,8 @@
     "@types/react-dom": "^19.2.3",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0"
+  },
+  "allowScripts": {
+    "kuzu@0.11.3": true
   }
 }

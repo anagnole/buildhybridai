@@ -1,12 +1,12 @@
 /**
- * EHR tool definitions and executors for non-Claude models.
- * These mirror the MCP tools but execute directly against the local Kuzu database.
+ * EHR tool definitions and executors. Cloud Gemini sees the definitions; the
+ * executors run here against the local Kuzu database (see routes/tools.ts).
  */
 
 import { getConnection, withLock } from "./kuzu-client.js";
 import { recordTool, metricsEnabled } from "./metrics.js";
 
-// ─── Tool definitions (OpenAI function-calling format, used by Ollama) ───────
+// ─── Tool definitions (function-calling format; `function` is what Gemini gets) ───
 
 export interface ToolDef {
   type: "function";
@@ -1500,6 +1500,43 @@ const executors: Record<string, (args: ToolArgs) => Promise<unknown>> = {
     }));
   },
 };
+
+export interface DirectoryEntry {
+  patient_id: string;
+  first_name: string;
+  last_name: string;
+  birth_date: string | null;
+}
+
+/** Every patient's name and ID, used by the browser to pseudonymize text locally. */
+export async function listPatientDirectory(): Promise<DirectoryEntry[]> {
+  const rows = await q(
+    `MATCH (p:Patient)
+     RETURN p.patient_id AS patient_id, p.first_name AS first_name,
+            p.last_name AS last_name, p.birth_date AS birth_date`,
+  );
+  return rows as unknown as DirectoryEntry[];
+}
+
+let clinicalVocabulary: string[] | null = null;
+
+/**
+ * Lower-case words from the names of every condition, medication, test and
+ * procedure in the graph. The on-device filter uses them to tell a medical
+ * term ("diabetes") from a person's name. Contains no patient data.
+ */
+export async function listClinicalVocabulary(): Promise<string[]> {
+  if (clinicalVocabulary) return clinicalVocabulary;
+  const words = new Set<string>();
+  for (const table of ["ConceptCondition", "ConceptMedication", "ConceptObservation", "ConceptProcedure"]) {
+    const rows = await q(`MATCH (c:${table}) RETURN c.description AS d`);
+    for (const r of rows) {
+      for (const w of String(r.d ?? "").toLowerCase().match(/\p{L}[\p{L}'-]{2,}/gu) ?? []) words.add(w);
+    }
+  }
+  clinicalVocabulary = [...words].sort();
+  return clinicalVocabulary;
+}
 
 export async function executeTool(name: string, args: ToolArgs): Promise<unknown> {
   const fn = executors[name];

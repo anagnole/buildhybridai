@@ -12,7 +12,7 @@ function App() {
     return (localStorage.getItem("ehr-theme") as "light" | "dark") ?? "dark";
   });
 
-  const { messages, status, send, setModel, currentModel, toolEvents } = useChat();
+  const { messages, status, phase, setupError, send, pending, confirmPending, cancelPending, toolEvents, onDevice } = useChat();
   const {
     graph,
     selectedNode,
@@ -113,17 +113,27 @@ function App() {
           <TemplatesPage
             onBack={() => setShowTemplates(false)}
             onUseTemplate={(t) => {
-              // Add template as context and switch to chat
-              send(`Using template "${t.name}":\n\n${t.content}`);
-              setShowTemplates(false);
+              // Send the template as a question and switch back to chat
+              if (send(`Using template "${t.name}":\n\n${t.content}`)) setShowTemplates(false);
             }}
+            useDisabledReason={
+              status === "ready"
+                ? null
+                : status === "setup" || status === "error"
+                  ? "The assistant isn't set up (see the chat panel)"
+                  : "Wait for the current question to finish"
+            }
           />
         ) : (
         <ChatPanel
           messages={messages}
           status={status}
-          currentModel={currentModel}
-          onSetModel={setModel}
+          phase={phase}
+          setupError={setupError}
+          onDevice={onDevice}
+          pending={pending}
+          onConfirmPending={confirmPending}
+          onCancelPending={cancelPending}
           contextItems={contextItems}
           suggestedContext={suggestedContext}
           onSend={send}

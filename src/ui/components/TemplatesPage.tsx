@@ -9,9 +9,11 @@ interface Template {
 interface Props {
   onBack: () => void;
   onUseTemplate: (template: Template) => void;
+  /** Why "Use" is unavailable right now (assistant busy or not set up), if it is. */
+  useDisabledReason?: string | null;
 }
 
-export function TemplatesPage({ onBack, onUseTemplate }: Props) {
+export function TemplatesPage({ onBack, onUseTemplate, useDisabledReason }: Props) {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const [viewing, setViewing] = useState<Template | null>(null);
@@ -79,6 +81,8 @@ export function TemplatesPage({ onBack, onUseTemplate }: Props) {
                 <button
                   className="template-btn template-btn-primary"
                   onClick={() => onUseTemplate(t)}
+                  disabled={Boolean(useDisabledReason)}
+                  title={useDisabledReason ?? undefined}
                 >
                   Use
                 </button>

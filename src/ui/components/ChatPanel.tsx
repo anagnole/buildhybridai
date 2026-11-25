@@ -1,8 +1,10 @@
 import React, { useRef, useEffect, useState } from "react";
 import { ChatMessage } from "./ChatMessage.js";
 import { getNodeColor } from "../lib/colors.js";
-import type { ChatMessage as ChatMessageType } from "../lib/useChat.js";
-import { fetchModels, type ModelInfo } from "../lib/api.js";
+import type { ChatMessage as ChatMessageType, OnDeviceState, PendingSend } from "../lib/useChat.js";
+import { ConfirmSend } from "./ConfirmSend.js";
+import { CLOUD_MODEL } from "../lib/firebase.js";
+import { OnDeviceBadge } from "./OnDeviceBadge.js";
 
 export interface ContextItem {
   id: string;
@@ -13,8 +15,12 @@ export interface ContextItem {
 interface Props {
   messages: ChatMessageType[];
   status: string;
-  currentModel: string;
-  onSetModel: (model: string) => void;
+  phase: string | null;
+  setupError: string | null;
+  onDevice: OnDeviceState;
+  pending: PendingSend | null;
+  onConfirmPending: () => void;
+  onCancelPending: () => void;
   contextItems: ContextItem[];
   suggestedContext: ContextItem | null;
   onSend: (content: string) => void;
@@ -22,22 +28,18 @@ interface Props {
   onAddContext: (id: string) => void;
 }
 
-export function ChatPanel({ messages, status, currentModel, onSetModel, contextItems, suggestedContext, onSend, onRemoveContext, onAddContext }: Props) {
+export function ChatPanel({ messages, status, phase, setupError, onDevice, pending, onConfirmPending, onCancelPending, contextItems, suggestedContext, onSend, onRemoveContext, onAddContext }: Props) {
   const [input, setInput] = useState("");
-  const [models, setModels] = useState<ModelInfo[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    fetchModels().then(setModels).catch(() => {});
-  }, []);
+  const canSend = status === "ready";
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, status]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || status === "thinking") return;
+    if (!input.trim() || !canSend) return;
 
     let message = input.trim();
     if (contextItems.length > 0) {
@@ -60,37 +62,46 @@ export function ChatPanel({ messages, status, currentModel, onSetModel, contextI
       <div className="chat-header">
         <h2>Chat</h2>
         <div className="chat-header-controls">
-          {models.length > 0 && (
-            <select
-              className="model-selector"
-              value={currentModel}
-              onChange={(e) => onSetModel(e.target.value)}
-              disabled={status === "thinking"}
-            >
-              {models.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.display_name}
-                </option>
-              ))}
-            </select>
-          )}
-          <div className={`status-indicator ${status}`}>
-            {status === "thinking" ? "Thinking..." : ""}
-          </div>
+          <OnDeviceBadge state={onDevice} />
+          <span className="cloud-model-label" title="Cloud model, receives de-identified text only">
+            ☁ {CLOUD_MODEL}
+          </span>
         </div>
       </div>
 
       <div className="chat-messages">
-        {messages.length === 0 && (
+        {status === "setup" && (
+          <div className="chat-empty chat-setup">
+            <strong>Firebase isn't configured yet.</strong>
+            <span>Copy <code>.env.example</code> to <code>.env</code>, fill in your Firebase web app config, and restart.</span>
+          </div>
+        )}
+        {status === "error" && (
+          <div className="chat-empty chat-setup">
+            <strong>Couldn't start the assistant.</strong>
+            <span>{setupError}</span>
+          </div>
+        )}
+        {messages.length === 0 && (status === "ready" || status === "connecting") && (
           <div className="chat-empty">
-            Ask a question about the patient database.
+            Ask a question about the patient database. Identifiers are removed on this device before your question goes to the cloud, and every answer shows exactly what was sent.
           </div>
         )}
         {messages.map((msg) => (
-          <ChatMessage key={msg.id} role={msg.role} content={msg.content} />
+          <ChatMessage
+            key={msg.id}
+            role={msg.role}
+            content={msg.content}
+            report={msg.report}
+            error={msg.error}
+            cancelled={msg.cancelled}
+          />
         ))}
-        {status === "thinking" && messages[messages.length - 1]?.role === "user" && (
-          <div className="chat-thinking">Retrieving data...</div>
+        {status === "confirm" && pending && (
+          <ConfirmSend pending={pending} onConfirm={onConfirmPending} onCancel={onCancelPending} />
+        )}
+        {status === "thinking" && (
+          <div className="chat-thinking">{phase ?? "Working…"}</div>
         )}
         <div ref={messagesEndRef} />
       </div>
@@ -147,14 +158,12 @@ export function ChatPanel({ messages, status, currentModel, onSetModel, contextI
             placeholder={contextItems.length > 0 ? "Ask about the selected context..." : "Type a message..."}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            disabled={status === "thinking" || status === "connecting"}
+            disabled={!canSend}
           />
         </div>
         <button
           type="submit"
-          disabled={
-            !input.trim() || status === "thinking" || status === "connecting"
-          }
+          disabled={!input.trim() || !canSend}
         >
           Send
         </button>
