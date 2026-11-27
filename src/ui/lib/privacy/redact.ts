@@ -286,7 +286,15 @@ export function applyDetections(
       if (HAS_ISO_DATE.test(text)) add("date");
       const parts = text.replace(/\d{4}-\d{2}-\d{2}/g, " ").match(DATE_PART) ?? [];
       for (const part of parts) handle(part.trim(), "date");
-      if (!results.length) add("not-identifier");
+      if (!results.length) {
+        const ruled = replacements.find((r) => r.kind === "DATE" && r.source !== "on-device" && (r.original === text || r.original.endsWith(` ${text}`)));
+        if (ruled) {
+          ruled.source = "both";
+          add("also-rules", ruled.token);
+        } else {
+          add("not-identifier");
+        }
+      }
     } else {
       handle(text, item.kind);
     }
