@@ -16,7 +16,7 @@ export type { TurnReport, ToolStep } from "./loop.js";
 const SAVE_DOCUMENT: FunctionDeclaration = {
   name: "save_document",
   description:
-    "Save a finished clinical document (markdown) so the doctor can download it as .docx. Use placeholders for all names and identifiers; the device fills in real values before saving. Returns a document_ref to cite as [DOCUMENT:<document_ref>].",
+    "Save a finished clinical document (markdown) so the doctor can download it as .docx. Use placeholders for all names and identifiers; the device fills in real values before saving. Write TODAY_DATE wherever the document needs today's date. Use only placeholders you have received; leave details you don't have as bracketed blanks such as [Clinician name]. Returns a document_ref to cite as [DOCUMENT:<document_ref>].",
   parameters: {
     type: SchemaType.OBJECT,
     properties: {

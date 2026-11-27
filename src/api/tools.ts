@@ -3,7 +3,7 @@
  * executors run here against the local Kuzu database (see routes/tools.ts).
  */
 
-import { getConnection, withLock } from "./kuzu-client.js";
+import { getConnection, withLock, stripSyntheaSuffixes } from "./kuzu-client.js";
 import { recordTool, metricsEnabled } from "./metrics.js";
 
 // ─── Tool definitions (function-calling format; `function` is what Gemini gets) ───
@@ -379,7 +379,7 @@ function normalizeDates(row: Record<string, unknown>): Record<string, unknown> {
     const v = row[k];
     if (v instanceof Date) row[k] = v.toISOString().slice(0, 10);
   }
-  return row;
+  return stripSyntheaSuffixes(row);
 }
 
 async function q(cypher: string, params?: Record<string, unknown>): Promise<Record<string, unknown>[]> {
@@ -782,7 +782,7 @@ const executors: Record<string, (args: ToolArgs) => Promise<unknown>> = {
     // Static filter predicates compose; the name param is always bound.
     const wherePieces = ["true"];
     if (activeFilter) wherePieces.push("r.stop_date IS NULL");
-    if (nameFilter !== null) wherePieces.push("m.description CONTAINS $name");
+    if (nameFilter !== null) wherePieces.push("LOWER(m.description) CONTAINS LOWER($name)");
 
     const params: Record<string, unknown> = { id };
     if (nameFilter !== null) params.name = nameFilter;
@@ -895,7 +895,7 @@ const executors: Record<string, (args: ToolArgs) => Promise<unknown>> = {
     const clauses = effectiveWords.map((w, i) => {
       const key = `w${i}`;
       params[key] = w;
-      return `o.description CONTAINS $${key}`;
+      return `LOWER(o.description) CONTAINS LOWER($${key})`;
     });
     const rows = await q(
       `MATCH (o:ConceptObservation) WHERE ${clauses.join(" OR ")}
@@ -1258,7 +1258,7 @@ const executors: Record<string, (args: ToolArgs) => Promise<unknown>> = {
       patient_id: id,
       age_years: age,
       birth_date: birth,
-      as_of: reference,
+      ...(reference === today ? {} : { as_of: reference }),
       deceased: Boolean(death) && death <= asOf,
     };
   },
@@ -1306,7 +1306,14 @@ const executors: Record<string, (args: ToolArgs) => Promise<unknown>> = {
       });
     }
 
-    const today = new Date().toISOString().slice(0, 10);
+    const [lastVisit] = await q(
+      `MATCH (:Patient {patient_id: $id})-[:HAD_ENCOUNTER]->(e:Encounter)
+       RETURN max(e.start_date) AS last_date`,
+      { id },
+    );
+    const latestStart = rows.reduce((max, r) => (String(r.start_date) > max ? String(r.start_date) : max), "");
+    const lastRecorded = String(lastVisit?.last_date ?? "");
+    const today = lastRecorded > latestStart ? lastRecorded : latestStart;
     const perMed = [...byMed.entries()].map(([rx, info]) => {
       // Sort by start date, compute gaps between consecutive stop→start
       const pairs = [...info.pairs].sort((a, b) => a.start.localeCompare(b.start));
@@ -1359,7 +1366,7 @@ const executors: Record<string, (args: ToolArgs) => Promise<unknown>> = {
       };
     });
 
-    return { patient_id: id, medications: perMed };
+    return { patient_id: id, coverage_as_of: today, medications: perMed };
   },
 
   async get_encounter_detail(args) {
@@ -1506,6 +1513,7 @@ export interface DirectoryEntry {
   first_name: string;
   last_name: string;
   birth_date: string | null;
+  city: string | null;
 }
 
 /** Every patient's name and ID, used by the browser to pseudonymize text locally. */
@@ -1513,7 +1521,7 @@ export async function listPatientDirectory(): Promise<DirectoryEntry[]> {
   const rows = await q(
     `MATCH (p:Patient)
      RETURN p.patient_id AS patient_id, p.first_name AS first_name,
-            p.last_name AS last_name, p.birth_date AS birth_date`,
+            p.last_name AS last_name, p.birth_date AS birth_date, p.city AS city`,
   );
   return rows as unknown as DirectoryEntry[];
 }

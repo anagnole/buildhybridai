@@ -34,6 +34,7 @@ export interface DirectoryEntry {
   first_name: string;
   last_name: string;
   birth_date: string | null;
+  city?: string | null;
 }
 
 export interface Replacement {
@@ -128,6 +129,9 @@ export class PrivacySession {
   private lastNames = new Map<string, Set<string>>();
   /** Case-insensitive, for resolving a name already known to be a person. */
   private lastNamesLower = new Map<string, Set<string>>();
+  private firstNames = new Map<string, Set<string>>();
+  private towns = new Set<string>();
+  readonly maxTownWords: number;
   /** Most words a directory full name spans, e.g. "Mary Ann Smith" is 3. */
   private maxNameWords = 2;
   /** Words from the database's medical terms, minus any that are also patient names. */
@@ -149,7 +153,11 @@ export class PrivacySession {
         addToSetMap(this.lastNames, last, p.patient_id);
         addToSetMap(this.lastNamesLower, last.toLowerCase(), p.patient_id);
       }
+      if (first.length >= 3) addToSetMap(this.firstNames, first, p.patient_id);
+      const city = (p.city ?? "").normalize("NFC").trim();
+      if (city.length >= 3) this.towns.add(city);
     }
+    this.maxTownWords = Math.max(1, ...[...this.towns].map((t) => t.split(/\s+/).length));
 
     for (const key of this.fullNames.keys()) {
       this.maxNameWords = Math.max(this.maxNameWords, key.split(" ").length);
@@ -239,6 +247,19 @@ export class PrivacySession {
       }
     }
     return out + text.slice(pos);
+  }
+
+  isDirectoryNameWord(word: string): boolean {
+    const w = stripDigits(word.normalize("NFC"));
+    return this.lastNames.has(w) || this.firstNames.has(w);
+  }
+
+  isTown(phrase: string): boolean {
+    return this.towns.has(phrase.normalize("NFC"));
+  }
+
+  shiftOutbound(text: string): string {
+    return this.shiftDatesIn(text, 1);
   }
 
   // ─── Tokens ────────────────────────────────────────────────────────────

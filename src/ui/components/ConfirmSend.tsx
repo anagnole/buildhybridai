@@ -17,8 +17,8 @@ export function ConfirmSend({ pending, onConfirm, onCancel }: Props) {
       </div>
       <p>
         Gemini Nano couldn't check this question{redaction.note ? ` (${redaction.note})` : ""}. Local rules removed
-        known patient names, IDs, contact details and ISO dates, but other names or places you typed may still be
-        in it. This is exactly what will be sent to the cloud:
+        known patient names, towns, IDs and contact details, and turned dates into exact shifted dates, but other
+        names or places you typed may still be in it. This is exactly what will be sent to the cloud:
       </p>
       <pre className="privacy-json">{redaction.sent}</pre>
       {redaction.replacements.length > 0 && (

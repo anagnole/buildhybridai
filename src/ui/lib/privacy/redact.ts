@@ -1,5 +1,6 @@
 import { detectIdentifiers, type Detected, type DetectedKind } from "./on-device.js";
 import type { EntityKind, PrivacySession, Replacement } from "./session.js";
+import { rewriteQuestionDates } from "./dates.js";
 
 /** What the app did with one item Gemini Nano reported. */
 export type NanoOutcome =
@@ -245,6 +246,11 @@ export function applyDetections(
         }
         return;
       }
+      const ruled = replacements.find((r) => r.source === "rules" && (r.original === raw || r.original.endsWith(` ${raw}`)));
+      if (ruled) {
+        ruled.source = "both";
+        return add("also-rules", ruled.token);
+      }
       // ISO dates were shifted by the rules; re-tokenizing the shifted value
       // would map it back to the wrong date.
       if (HAS_ISO_DATE.test(raw)) return add("date");
@@ -295,6 +301,65 @@ export function applyDetections(
   return sent;
 }
 
+const QUESTION_WORD_RE = /[\p{L}\p{M}][\p{L}\p{M}\p{N}'’-]*/gu;
+const AMBIGUOUS_AT_SENTENCE_START = new Set(
+  "will may see rich bee price fay white mark grant bill hope joy rose faith june april august".split(" "),
+);
+const LOCATIVE_BEFORE = /(?:^|[^\p{L}])(?:in|from|at|near|around|to|and|or|of|lives|live|living)\s+$/iu;
+const ZIP_RE = /\b(zip(?:\s*code)?|postal\s+code)(\s*:?\s*)(\d{5}(?:-\d{4})?)\b/gi;
+
+function sentenceStart(before: string): boolean {
+  const trimmed = before.trimEnd();
+  return trimmed === "" || /[.!?:\n]$/.test(trimmed);
+}
+
+export function replaceBareIdentifiers(text: string, session: PrivacySession, replacements: Replacement[]): string {
+  const withZips = text.replace(ZIP_RE, (_m, label: string, sep: string, zip: string) => {
+    const token = session.tokenFor("LOCATION", zip);
+    replacements.push({ original: zip, token, kind: "LOCATION", source: "rules" });
+    return `${label}${sep}${token}`;
+  });
+
+  const words = [...withZips.matchAll(QUESTION_WORD_RE)].map((m) => {
+    const w = m[0].replace(/(?:['’]s|['’-]+)$/iu, "");
+    return { w, start: m.index!, end: m.index! + w.length };
+  }).filter((x) => x.w.length > 0);
+
+  let out = "";
+  let pos = 0;
+  for (let i = 0; i < words.length; i++) {
+    const a = words[i];
+    const before = withZips.slice(0, a.start);
+
+    if (LOCATIVE_BEFORE.test(before.slice(-24))) {
+      let townEnd = -1;
+      for (let n = Math.min(session.maxTownWords, words.length - i); n >= 1 && townEnd < 0; n--) {
+        const last = words[i + n - 1];
+        const phrase = withZips.slice(a.start, last.end);
+        if (/^[^\n]*$/.test(phrase) && session.isTown(phrase.replace(/\s+/g, " "))) townEnd = i + n - 1;
+      }
+      if (townEnd >= 0) {
+        const surface = withZips.slice(a.start, words[townEnd].end);
+        const token = session.tokenFor("LOCATION", surface.replace(/\s+/g, " "));
+        replacements.push({ original: surface, token, kind: "LOCATION", source: "rules" });
+        out += withZips.slice(pos, a.start) + token;
+        pos = words[townEnd].end;
+        i = townEnd;
+        continue;
+      }
+    }
+
+    if (!session.isDirectoryNameWord(a.w)) continue;
+    if (notNameReason(a.w, session, false) !== null) continue;
+    if (sentenceStart(before) && AMBIGUOUS_AT_SENTENCE_START.has(a.w.toLowerCase())) continue;
+    const { token, kind } = session.resolvePerson(a.w);
+    replacements.push({ original: a.w, token, kind, source: "rules" });
+    out += withZips.slice(pos, a.start) + token;
+    pos = a.end;
+  }
+  return out + withZips.slice(pos);
+}
+
 /** A rules replacement that Nano found as well. */
 function markBoth(replacements: Replacement[], token: string): void {
   for (const r of replacements) if (r.token === token && r.source === "rules") r.source = "both";
@@ -328,7 +393,11 @@ export async function redactQuestion(
   const onDeviceMs = Math.round(performance.now() - started);
 
   const replacements: Replacement[] = [];
-  const scrubbed = session.scrubText(text, { loose: true, replacements });
+  const dated = rewriteQuestionDates(text);
+  const scrubbed = replaceBareIdentifiers(session.scrubText(dated.text, { loose: true, replacements }), session, replacements);
+  for (const r of dated.rewrites) {
+    replacements.push({ original: r.original, token: session.shiftOutbound(r.rewritten), kind: "DATE", source: "rules" });
+  }
   if (note !== undefined) return { original: text, sent: scrubbed, replacements, method: "rules", note };
 
   const nanoFindings: NanoFinding[] = [];

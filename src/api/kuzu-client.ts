@@ -81,6 +81,16 @@ function normalizeDates(row: Record<string, unknown>): Record<string, unknown> {
     const v = row[k];
     if (v instanceof Date) row[k] = v.toISOString().slice(0, 10);
   }
+  return stripSyntheaSuffixes(row);
+}
+
+const PERSON_NAME_KEYS = new Set(["fn", "ln", "first_name", "last_name", "name", "mname", "provider_name"]);
+
+export function stripSyntheaSuffixes(row: Record<string, unknown>): Record<string, unknown> {
+  for (const k of Object.keys(row)) {
+    const v = row[k];
+    if (PERSON_NAME_KEYS.has(k) && typeof v === "string") row[k] = v.replace(/(?<=\p{Ll})\d+(?![\p{L}\d])/gu, "");
+  }
   return row;
 }
 

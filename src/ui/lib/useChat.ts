@@ -51,6 +51,14 @@ interface UseChatReturn {
   onDevice: OnDeviceState;
 }
 
+function friendlyError(err: Error): string {
+  const message = String(err?.message ?? err);
+  if (/app check/i.test(message)) {
+    return "The cloud model refused this browser because App Check couldn't verify it. In development, register the debug token from .env in the Firebase console (App Check > Apps > Manage debug tokens), then reload.";
+  }
+  return `Something went wrong: ${message.replace(/https?:\/\/\S+?(?=:\s|\s|$)/g, "the cloud service")}`;
+}
+
 export function useChat(): UseChatReturn {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [status, setStatus] = useState<Status>(firebaseConfigured ? "connecting" : "setup");
@@ -131,7 +139,7 @@ export function useChat(): UseChatReturn {
           console.error("[chat]", err);
           setMessages((prev) => [
             ...prev,
-            { id: nextId(), role: "assistant", content: `Something went wrong: ${err.message}`, error: true },
+            { id: nextId(), role: "assistant", content: friendlyError(err), error: true },
           ]);
         })
         .finally(finish);

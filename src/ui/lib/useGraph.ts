@@ -81,13 +81,18 @@ export function useGraph(): UseGraphReturn {
   );
 
   const expandFirstMatch = useCallback(
-    async (term: string) => {
+    async (term: string, preferredType?: string) => {
       try {
-        const results = await searchGraphNodes(term, 1);
-        if (results.length > 0) {
-          const subgraph = await fetchNeighborhood(results[0].id, results[0].type);
+        const results = await searchGraphNodes(term, preferredType ? 25 : 1);
+        const wanted = results.filter((r) => r.type === preferredType);
+        const named = wanted
+          .filter((r) => r.label.toLowerCase().includes(term.toLowerCase()))
+          .sort((a, b) => a.label.length - b.label.length);
+        const match = named[0] ?? wanted[0] ?? results[0];
+        if (match) {
+          const subgraph = await fetchNeighborhood(match.id, match.type);
           addSubgraph(subgraph);
-          setSelectedNode(results[0].id);
+          setSelectedNode(match.id);
         }
       } catch { /* ignore */ }
     },
@@ -111,7 +116,7 @@ export function useGraph(): UseGraphReturn {
 
       if (CONDITION_TOOLS.has(toolName)) {
         const term = conditionTerm(input);
-        if (term) await expandFirstMatch(term);
+        if (term) await expandFirstMatch(term, "ConceptCondition");
         return;
       }
 

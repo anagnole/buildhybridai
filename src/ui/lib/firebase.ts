@@ -15,7 +15,7 @@ const firebaseConfig = {
 };
 
 /** Cloud model used for reasoning and function calling. */
-export const CLOUD_MODEL: string = import.meta.env.VITE_GEMINI_MODEL || "gemini-3.6-flash";
+export const CLOUD_MODEL: string = import.meta.env.VITE_GEMINI_MODEL || "gemini-3.5-flash-lite";
 
 export const firebaseConfigured = Boolean(
   firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId,

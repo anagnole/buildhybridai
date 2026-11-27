@@ -57,6 +57,13 @@ function asObject(v: unknown): object {
   return typeof v === "object" && v !== null && !Array.isArray(v) ? v : { result: v };
 }
 
+const INVENTED_PLACEHOLDER = /\[?\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*_\d+\b\]?/g;
+
+export function finishDocumentText(text: string, blank: string, today = new Date()): string {
+  const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  return text.replace(/\bTODAY_DATE\b/g, iso).replace(INVENTED_PLACEHOLDER, blank);
+}
+
 /** Longest wait worth retrying for; anything longer (a daily quota) fails right away. */
 export const MAX_RETRY_WAIT_MS = 60_000;
 
@@ -225,8 +232,8 @@ export class Conversation {
 
   private async saveDocument(realArgs: Record<string, unknown>): Promise<unknown> {
     // reidentifyArgs already turned placeholders into names and dates back into real dates.
-    const content = String(realArgs.content ?? "");
-    const filename = String(realArgs.filename ?? "document");
+    const content = finishDocumentText(String(realArgs.content ?? ""), "[to complete]");
+    const filename = finishDocumentText(String(realArgs.filename ?? "document"), "");
     if (!content.trim()) return { error: "content is empty" };
     const saved = await this.deps.saveDocument(filename, content);
     const ref = this.session.tokenFor("DOC", saved);
