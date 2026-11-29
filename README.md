@@ -77,13 +77,13 @@ Two runs on a laptop with integrated graphics (AMD Radeon Vega, Chrome 154), abo
 
 | | Run 1 | Run 2 |
 |---|---|---|
-| Routed as expected (2 "either" questions not scored) | 22/26 | 21/26 |
+| Routed as expected (2 "either" questions not scored) | 22/26 (one of them because Nano failed and the question fell back to the cloud) | 21/26 |
 | Simple lookups sent to the right section | 10/14 | 10/14 |
 | Simple lookups sent to the cloud instead (slower, still correct) | 2 | 2 |
 | Simple lookups sent to a different section ("weight" to vitals or overview) | 2 | 2 |
 | Questions needing the cloud kept on the device | 0/12 | 1/12 |
 
-The one in run 2 was "What procedures did … have at her last visit?", answered with the patient's conditions. Nothing left the device, but the answer didn't fit; the doctor sees which section Nano chose and can ask cloud Gemini instead. Nano's decisions vary between runs, and 28 questions is a small set, so treat these as rough numbers.
+The one in run 2 was "What procedures did … have at her last visit?", answered with the patient's conditions. Nothing left the device, but the answer didn't fit; the doctor sees which section Nano chose and can ask cloud Gemini instead. Nano's decisions vary between runs (5 of the 28 questions were routed differently in run 2, with the same code and prompt), and 28 questions is a small set, so treat these as rough numbers.
 
 ## Using a different database
 
