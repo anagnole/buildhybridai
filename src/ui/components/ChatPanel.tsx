@@ -24,11 +24,12 @@ interface Props {
   contextItems: ContextItem[];
   suggestedContext: ContextItem | null;
   onSend: (content: string) => void;
+  onAskCloud: (question: string) => void;
   onRemoveContext: (id: string) => void;
   onAddContext: (id: string) => void;
 }
 
-export function ChatPanel({ messages, status, phase, setupError, onDevice, pending, onConfirmPending, onCancelPending, contextItems, suggestedContext, onSend, onRemoveContext, onAddContext }: Props) {
+export function ChatPanel({ messages, status, phase, setupError, onDevice, pending, onConfirmPending, onCancelPending, contextItems, suggestedContext, onSend, onAskCloud, onRemoveContext, onAddContext }: Props) {
   const [input, setInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const canSend = status === "ready";
@@ -93,8 +94,13 @@ export function ChatPanel({ messages, status, phase, setupError, onDevice, pendi
             role={msg.role}
             content={msg.content}
             report={msg.report}
+            local={msg.local}
+            cloudReason={msg.cloudReason}
+            toCloud={msg.toCloud}
             error={msg.error}
             cancelled={msg.cancelled}
+            onAskCloud={msg.question ? () => onAskCloud(msg.question!) : undefined}
+            canAskCloud={canSend}
           />
         ))}
         {status === "confirm" && pending && (

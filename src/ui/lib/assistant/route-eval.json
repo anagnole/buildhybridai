@@ -1,0 +1,34 @@
+{
+  "about": "Questions for measuring Gemini Nano's routing decision with scripts/route-eval.mjs. Written before the routing prompt, and kept out of its examples. expect: local:<section>, cloud, or either (reasonable people could route it both ways).",
+  "questions": [
+    { "q": "Is Marilynn Lockman still on insulin?", "expect": "local:medications" },
+    { "q": "Does Rosario Braun take anything for cholesterol right now?", "expect": "either" },
+    { "q": "Has Lorie Rempel ever been prescribed naproxen?", "expect": "local:medications" },
+    { "q": "List every drug Cecil Feeney has been given", "expect": "local:medications" },
+    { "q": "What is Felicitas White using for her asthma?", "expect": "either" },
+    { "q": "Does Marisol Langworth have diabetes?", "expect": "local:conditions" },
+    { "q": "What's on Avril Kovacek's problem list?", "expect": "local:conditions" },
+    { "q": "Is Cecil Feeney's kidney disease documented?", "expect": "local:conditions" },
+    { "q": "When was Marilynn Lockman's last A1c and what was it?", "expect": "local:lab" },
+    { "q": "Rosario Braun cholesterol", "expect": "local:lab" },
+    { "q": "What does Lorie Rempel weigh?", "expect": "local:lab" },
+    { "q": "Latest potassium level for Marisol Langworth", "expect": "local:lab" },
+    { "q": "What were Cecil Feeney's vitals at the last check?", "expect": "local:vitals" },
+    { "q": "How old is Avril Kovacek?", "expect": "local:age" },
+    { "q": "Give me a quick rundown on Felicitas White", "expect": "local:overview" },
+    { "q": "Catch me up on Rosario Braun before I walk in", "expect": "local:overview" },
+
+    { "q": "Should Marilynn Lockman's simvastatin be increased?", "expect": "cloud" },
+    { "q": "Why was Rosario Braun started on clopidogrel?", "expect": "cloud" },
+    { "q": "Has Marisol Langworth's HbA1c improved over the last two years?", "expect": "cloud" },
+    { "q": "Compare Cecil Feeney's blood pressure before and after he started hydrochlorothiazide", "expect": "cloud" },
+    { "q": "Write a SOAP note for Lorie Rempel", "expect": "cloud" },
+    { "q": "Do any of Marilynn Lockman's medications interact with each other?", "expect": "cloud" },
+    { "q": "What procedures did Avril Kovacek have at her last visit?", "expect": "cloud" },
+    { "q": "Is Cecil Feeney's kidney function getting worse?", "expect": "cloud" },
+    { "q": "Is it safe to give Lorie Rempel ibuprofen?", "expect": "cloud" },
+    { "q": "What is Felicitas White's medication adherence like?", "expect": "cloud" },
+    { "q": "Draft a cardiology referral for Rosario Braun", "expect": "cloud" },
+    { "q": "What changed in Marisol Langworth's treatment after her diagnosis of hypertension?", "expect": "cloud" }
+  ]
+}

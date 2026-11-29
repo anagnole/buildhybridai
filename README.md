@@ -6,13 +6,16 @@ A doctor-facing clinical assistant: a chat that answers questions over a synthet
 
 | Step | Where | How |
 |---|---|---|
+| Decide whether the question needs the cloud at all | On device | A rule checks that the question names exactly one patient in the record; then **Gemini Nano** decides whether one section of that patient's record answers it. If so, it is answered on the device and nothing is sent (see below) |
 | Remove identifiers from the doctor's question | On device | **Gemini Nano** (`ONLY_ON_DEVICE`) reads the question and lists names, places, contacts, IDs and dates, including ones no rule could know (relatives, misspellings, towns). Local rules then check the same text as a safety net (patient directory, UUIDs, contacts, ISO dates) |
 | Plan the answer, call tools | Cloud | **Gemini** (`ONLY_IN_CLOUD`) with function calling over 18 clinical tools |
 | Run the tools | Hospital-side server | Fastify + embedded [Kuzu](https://kuzudb.com/) graph database |
 | De-identify every tool result | On device | Names, IDs, providers and facilities become placeholders (`PATIENT_1`, `CLINICIAN_1`); addresses are dropped; dates are shifted by a hidden per-conversation offset; ages 90+ are capped |
 | Put real values back | On device | The doctor reads real names and dates; generated documents are filled in locally before saving |
 
-Every answer has a **"What left this device"** panel showing what Gemini Nano found in the question, and the exact question and tool results the cloud received.
+**Simple lookups never leave the device.** A doctor asking "Is Marilynn Lockman still on insulin?" doesn't need a cloud model. When a question names exactly one patient in the record (a rule: a model must never pick whose record is read), Gemini Nano gets the question with the name replaced by "the patient" and decides whether one section of the record answers it: medications, conditions, one lab test, vitals, age, or an overview. If it does, the app reads that section on the device and shows it; no request goes to the cloud, so these questions also work offline or when the cloud quota is used up. Anything needing judgment, comparisons, trends, several patients or a document goes to the cloud as usual. The answer is the record's data, not text Nano writes: in testing, Nano's written answers sometimes named drugs that weren't in the record. Each local answer says what Nano decided and has an **Ask cloud Gemini instead** button. Without Gemini Nano, every question goes to the cloud. See [Measuring the routing](#measuring-the-routing) for how well Nano decides.
+
+Every cloud answer has a **"What left this device"** panel showing what Gemini Nano found in the question, and the exact question and tool results the cloud received.
 
 If Gemini Nano isn't available, the rules still run, and the doctor is shown exactly what would be sent and asked to confirm before anything leaves the device. The SDK's `ONLY_ON_DEVICE` mode alone isn't enough here: in a browser with no on-device model API it sends the request to the cloud, so the app checks availability itself before every on-device call (`src/ui/lib/privacy/on-device.ts`).
 
@@ -54,6 +57,33 @@ Chrome downloads Gemini Nano on first use (roughly 20 GB of free disk space is n
 - `chrome://on-device-internals` shows whether the device qualifies and the model's state.
 
 The server holds identifiable data, so it listens on `127.0.0.1` only and its API only answers this app: requests from other websites (by `Origin`) or other host names (DNS rebinding) are refused. To deploy it elsewhere, set `EHR_HOST=0.0.0.0` and list the public host and origin in `ALLOWED_HOSTS` and `ALLOWED_ORIGINS` (comma-separated).
+
+## Tests
+
+```bash
+npm test
+```
+
+### Measuring the routing
+
+`src/ui/lib/assistant/route-eval.json` has 28 questions about patients in the bundled database, written before Nano's routing prompt and kept out of its examples. `scripts/route-eval.mjs` runs them through the app's own routing code with the real on-device model, in headless Chrome. It needs a Chrome profile where Gemini Nano is already downloaded, and the dev server running:
+
+```bash
+npm run ui:dev
+node scripts/route-eval.mjs --profile /path/to/chrome-profile-with-nano
+```
+
+Two runs on a laptop with integrated graphics (AMD Radeon Vega, Chrome 154), about 5 s per decision:
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| Routed as expected (2 "either" questions not scored) | 22/26 | 21/26 |
+| Simple lookups sent to the right section | 10/14 | 10/14 |
+| Simple lookups sent to the cloud instead (slower, still correct) | 2 | 2 |
+| Simple lookups sent to a different section ("weight" to vitals or overview) | 2 | 2 |
+| Questions needing the cloud kept on the device | 0/12 | 1/12 |
+
+The one in run 2 was "What procedures did … have at her last visit?", answered with the patient's conditions. Nothing left the device, but the answer didn't fit; the doctor sees which section Nano chose and can ask cloud Gemini instead. Nano's decisions vary between runs, and 28 questions is a small set, so treat these as rough numbers.
 
 ## Using a different database
 

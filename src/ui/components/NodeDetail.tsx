@@ -60,7 +60,7 @@ export function NodeDetail({ graph, nodeId, dateRange, onClose, onExpand, onSele
           {displayType(card?.type as string ?? nodeType)}
         </span>
         <span className="node-detail-title">
-          {(card?.name ?? card?.description ?? attrs.label) as string}
+          {(card?.name ?? card?.description ?? attrs?.label) as string}
         </span>
         <button className="node-detail-close" onClick={onClose}>x</button>
       </div>

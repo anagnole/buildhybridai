@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { ChatPanel } from "./components/ChatPanel.js";
+import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import type { ContextItem } from "./components/ChatPanel.js";
 import { GraphPanel } from "./components/GraphPanel.js";
 import { ThemeToggle } from "./components/ThemeToggle.js";
@@ -12,7 +13,7 @@ function App() {
     return (localStorage.getItem("ehr-theme") as "light" | "dark") ?? "dark";
   });
 
-  const { messages, status, phase, setupError, send, pending, confirmPending, cancelPending, toolEvents, onDevice } = useChat();
+  const { messages, status, phase, setupError, send, askCloud, pending, confirmPending, cancelPending, toolEvents, onDevice } = useChat();
   const {
     graph,
     selectedNode,
@@ -125,6 +126,7 @@ function App() {
             }
           />
         ) : (
+        <ErrorBoundary area="chat">
         <ChatPanel
           messages={messages}
           status={status}
@@ -137,11 +139,14 @@ function App() {
           contextItems={contextItems}
           suggestedContext={suggestedContext}
           onSend={send}
+          onAskCloud={askCloud}
           onRemoveContext={handleRemoveContext}
           onAddContext={handleAddContext}
         />
+        </ErrorBoundary>
         )}
         {!showTemplates && (
+        <ErrorBoundary area="graph">
         <GraphPanel
           graph={graph}
           selectedNode={selectedNode}
@@ -150,6 +155,7 @@ function App() {
           onAddSubgraph={addSubgraph}
           onAddContext={handleAddContext}
         />
+        </ErrorBoundary>
         )}
       </div>
     </div>

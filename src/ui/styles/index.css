@@ -1196,6 +1196,80 @@ button.ondevice-badge:hover {
   color: var(--text-muted);
 }
 
+/* ===== Graph without WebGL ===== */
+.graph-no-webgl {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.graph-no-webgl strong {
+  color: var(--text);
+}
+
+/* ===== A panel that crashed ===== */
+.panel-crash {
+  flex: 1;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--text);
+  background: var(--surface);
+  overflow: auto;
+}
+
+/* ===== Answered on this device ===== */
+.local-report {
+  border-color: #2f9e6e;
+}
+
+.local-report summary {
+  color: #2f9e6e;
+  font-weight: 600;
+}
+
+.local-report .privacy-summary-meta {
+  font-weight: 400;
+}
+
+.local-badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #fff;
+  background: #2f9e6e;
+  vertical-align: 1px;
+}
+
+.ask-cloud-btn {
+  margin-top: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.ask-cloud-btn:hover:not(:disabled) {
+  border-color: var(--text-muted);
+}
+
+.ask-cloud-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* ===== Confirm before sending (on-device model unavailable) ===== */
 .confirm-send {
   border: 1px solid color-mix(in srgb, #c98a1c 55%, transparent);

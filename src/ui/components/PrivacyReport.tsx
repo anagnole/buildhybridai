@@ -61,7 +61,7 @@ function NanoSection({ findings, ms, question }: { findings: NanoFinding[]; ms?:
 }
 
 /** Shows exactly what this turn sent to the cloud, next to what stayed local. */
-export function PrivacyReport({ report }: { report: TurnReport }) {
+export function PrivacyReport({ report, cloudReason }: { report: TurnReport; cloudReason?: string }) {
   const { redaction, steps } = report;
   const onDevice = redaction.method === "on-device";
 
@@ -77,6 +77,13 @@ export function PrivacyReport({ report }: { report: TurnReport }) {
           {steps.length > 0 && ` · ${steps.length} tool result${steps.length === 1 ? "" : "s"} de-identified`}
         </span>
       </summary>
+
+      {cloudReason && (
+        <section>
+          <h4>Why this went to the cloud</h4>
+          <p className="privacy-quiet">Not a simple local lookup: {cloudReason}.</p>
+        </section>
+      )}
 
       {onDevice && redaction.nanoFindings && (
         <NanoSection findings={redaction.nanoFindings} ms={redaction.onDeviceMs} question={redaction.original} />

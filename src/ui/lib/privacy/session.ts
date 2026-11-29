@@ -249,6 +249,42 @@ export class PrivacySession {
     return out + text.slice(pos);
   }
 
+  /**
+   * Patients named in `text` (full name, "Last, First", a suffixed name, a
+   * title + surname, or a patient UUID), with where each mention is. Unlike
+   * scrubText it creates no tokens, so it can be used to decide what to do
+   * with a question before anything is redacted.
+   */
+  findPatients(text: string): { mentions: { start: number; end: number; ids: string[] }[] } {
+    const mentions: { start: number; end: number; ids: string[] }[] = [];
+    for (const m of text.matchAll(UUID_RE)) {
+      const id = this.patients.has(m[0]) ? m[0] : m[0].toLowerCase();
+      mentions.push({ start: m.index!, end: m.index! + m[0].length, ids: this.patients.has(id) ? [id] : [] });
+    }
+    // replaceNames reports surfaces, not offsets; walk forward to place each one.
+    let from = 0;
+    this.replaceNames(text, true, (surface) => {
+      const start = text.indexOf(surface, from);
+      from = start + surface.length;
+      mentions.push({ start, end: from, ids: [...this.patientIdsFor(surface)] });
+      return surface;
+    });
+    return { mentions: mentions.sort((a, b) => a.start - b.start) };
+  }
+
+  /** Same lookup as resolvePerson, without creating a token. */
+  private patientIdsFor(surface: string): Set<string> {
+    const key = nameKey(surface);
+    let ids = this.suffixedNames.get(surface.normalize("NFC").trim().toLowerCase()) ?? this.fullNames.get(key);
+    if (!ids && !key.includes(" ")) ids = this.lastNamesLower.get(key);
+    return ids ?? new Set();
+  }
+
+  patientName(patientId: string): string | undefined {
+    const p = this.patients.get(patientId);
+    return p ? `${stripDigits(p.first_name).trim()} ${stripDigits(p.last_name).trim()}` : undefined;
+  }
+
   isDirectoryNameWord(word: string): boolean {
     const w = stripDigits(word.normalize("NFC"));
     return this.lastNames.has(w) || this.firstNames.has(w);
@@ -288,10 +324,8 @@ export class PrivacySession {
 
   /** Map a person's name to a patient token when it is unambiguous, else a PERSON token. */
   resolvePerson(surface: string): { token: string; kind: EntityKind } {
-    const key = nameKey(surface);
-    let ids = this.suffixedNames.get(surface.normalize("NFC").trim().toLowerCase()) ?? this.fullNames.get(key);
-    if (!ids && !key.includes(" ")) ids = this.lastNamesLower.get(key);
-    if (ids && ids.size === 1) {
+    const ids = this.patientIdsFor(surface);
+    if (ids.size === 1) {
       const [id] = ids;
       return { token: this.patientToken(id), kind: "PATIENT" };
     }

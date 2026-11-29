@@ -1,5 +1,7 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Sigma from "sigma";
+import { drawDiscNodeLabel } from "sigma/rendering";
+import type { NodeHoverDrawingFunction } from "sigma/rendering";
 import Graph from "graphology";
 import type { DateRange } from "./GraphPanel.js";
 
@@ -20,12 +22,60 @@ function edgeInDateRange(graph: Graph, edge: string, dateRange: DateRange): bool
   return true;
 }
 
+/** Label colors from the app's theme (CSS variables), so labels stay readable in dark and light mode. */
+function themeColors(): { text: string; surface: string } {
+  const css = getComputedStyle(document.documentElement);
+  return {
+    text: css.getPropertyValue("--text").trim() || "#e4e4e7",
+    surface: css.getPropertyValue("--surface").trim() || "#1a1d27",
+  };
+}
+
+/**
+ * Sigma's hover label, with the theme's surface color behind it instead of
+ * white (light label text on white would be invisible in dark mode).
+ */
+const drawHover: NodeHoverDrawingFunction = (context, data, settings) => {
+  const size = settings.labelSize;
+  context.font = `${settings.labelWeight} ${size}px ${settings.labelFont}`;
+  context.fillStyle = themeColors().surface;
+  context.shadowOffsetX = 0;
+  context.shadowOffsetY = 0;
+  context.shadowBlur = 8;
+  context.shadowColor = "#000";
+  const PADDING = 2;
+  if (typeof data.label === "string") {
+    const boxWidth = Math.round(context.measureText(data.label).width + 5);
+    const boxHeight = Math.round(size + 2 * PADDING);
+    const radius = Math.max(data.size, size / 2) + PADDING;
+    const angle = Math.asin(boxHeight / 2 / radius);
+    const dx = Math.sqrt(Math.abs(radius ** 2 - (boxHeight / 2) ** 2));
+    context.beginPath();
+    context.moveTo(data.x + dx, data.y + boxHeight / 2);
+    context.lineTo(data.x + radius + boxWidth, data.y + boxHeight / 2);
+    context.lineTo(data.x + radius + boxWidth, data.y - boxHeight / 2);
+    context.lineTo(data.x + dx, data.y - boxHeight / 2);
+    context.arc(data.x, data.y, radius, angle, -angle);
+    context.closePath();
+    context.fill();
+  } else {
+    context.beginPath();
+    context.arc(data.x, data.y, data.size + PADDING, 0, Math.PI * 2);
+    context.closePath();
+    context.fill();
+  }
+  context.shadowBlur = 0;
+  drawDiscNodeLabel(context, data, settings);
+};
+
 export function SigmaRenderer({ graph, selectedNode, hiddenTypes, dateRange, onClickNode }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const sigmaRef = useRef<Sigma | null>(null);
   const selectedRef = useRef<string | null>(null);
   const hiddenRef = useRef<Set<string>>(hiddenTypes);
   const dateRef = useRef<DateRange>(dateRange);
+  /** Set when the browser can't give Sigma a WebGL context (GPU off or blocked). */
+  const [webglError, setWebglError] = useState<string | null>(null);
   selectedRef.current = selectedNode;
   hiddenRef.current = hiddenTypes;
   dateRef.current = dateRange;
@@ -33,8 +83,15 @@ export function SigmaRenderer({ graph, selectedNode, hiddenTypes, dateRange, onC
   useEffect(() => {
     if (!containerRef.current) return;
 
-    const renderer = new Sigma(graph, containerRef.current, {
+    // Sigma needs WebGL. Without it (hardware acceleration off, or Chrome
+    // blocked WebGL after a GPU crash) the constructor throws; show why
+    // instead of crashing the panel.
+    let renderer: Sigma;
+    try {
+      renderer = new Sigma(graph, containerRef.current, {
       renderEdgeLabels: true,
+      labelColor: { color: themeColors().text },
+      defaultDrawNodeHover: drawHover,
       labelSize: 12,
       labelRenderedSizeThreshold: 6,
       defaultEdgeType: "arrow",
@@ -103,6 +160,12 @@ export function SigmaRenderer({ graph, selectedNode, hiddenTypes, dateRange, onC
         return res;
       },
     });
+    } catch (err) {
+      console.warn("[graph] Sigma couldn't start", err);
+      setWebglError((err as Error).message);
+      return;
+    }
+    setWebglError(null);
 
     renderer.on("clickNode", ({ node }) => {
       onClickNode(node);
@@ -114,7 +177,12 @@ export function SigmaRenderer({ graph, selectedNode, hiddenTypes, dateRange, onC
 
     sigmaRef.current = renderer;
 
+    // Follow the theme toggle (App sets data-theme on <html>).
+    const themeObserver = new MutationObserver(() => renderer.setSetting("labelColor", { color: themeColors().text }));
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
     return () => {
+      themeObserver.disconnect();
       renderer.kill();
       sigmaRef.current = null;
     };
@@ -142,5 +210,17 @@ export function SigmaRenderer({ graph, selectedNode, hiddenTypes, dateRange, onC
     }
   }, [selectedNode, hiddenTypes, dateRange]);
 
-  return <div ref={containerRef} className="sigma-container" />;
+  return (
+    <div ref={containerRef} className="sigma-container">
+      {webglError && (
+        <div className="graph-no-webgl">
+          <strong>The graph can't be drawn: this browser has no WebGL right now.</strong>
+          <span>
+            Turn on <em>Use graphics acceleration when available</em> in Chrome's settings (System), then restart
+            Chrome. <code>chrome://gpu</code> shows whether WebGL is enabled. The chat works without it.
+          </span>
+        </div>
+      )}
+    </div>
+  );
 }
