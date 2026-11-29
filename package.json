@@ -2,6 +2,7 @@
   "name": "ehr-clinical-assistant",
   "version": "1.0.0",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "ui:dev": "concurrently \"tsx src/api/server.ts\" \"vite --config src/ui/vite.config.ts\"",

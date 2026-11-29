@@ -114,3 +114,7 @@ KUZU_DB_PATH=/path/to/other.kuzu npm run ui
 TypeScript · Firebase AI Logic (Gemini Nano + Gemini) · Fastify · React 19 · Sigma.js / graphology · Kuzu (embedded graph DB)
 
 The synthetic patients are generated with [Synthea](https://github.com/synthetichealth/synthea); this repo ships only the prebuilt graph, not the generator.
+
+## License
+
+[Apache License 2.0](LICENSE).
