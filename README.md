@@ -21,8 +21,16 @@ If Gemini Nano isn't available, the rules still run, and the doctor is shown exa
 
 A ready-to-run **200-patient graph ships in the repo** (`data/ehr-tier200.kuzu`), so the app works on a fresh clone with no data pipeline.
 
-[![Demo](docs/demo-screenshot.png)](https://youtu.be/X7BhfGabk70)
-> **[Watch the demo](https://youtu.be/X7BhfGabk70)** (earlier version, before the hybrid privacy layer).
+[![Demo: what the cloud received after Gemini Nano removed the identifiers](docs/demo-screenshot.jpg)](https://youtu.be/f2PSFCeJVgo)
+> **[Watch the demo](https://youtu.be/f2PSFCeJVgo)** (2:52).
+
+## Built for #BuildHybridAI
+
+Built by Leonidas Anagnou and Christos for the [#BuildHybridAI hackathon](https://firebasehybridaihackathon.devpost.com/).
+
+**What existed before.** The app began as Leonidas's thesis project (June 2026): the Kuzu graph of 200 synthetic patients, the Fastify server with 18 clinical tools, the React chat with the Sigma.js graph view, and the document templates. Its AI layer was Claude (through the Claude CLI and MCP) and local models through Ollama, and patient identities were sent to the model as they were.
+
+**What we built during the hackathon (from Nov 25, 2026).** We replaced that AI layer with Firebase AI Logic hybrid inference (Gemini Nano on the device, Gemini in the cloud, App Check), and built the privacy design described above: on-device de-identification of questions and tool results, on-device answers for simple lookups with a published routing evaluation, the "What left this device" panel, the confirm-before-sending fallback without Nano, placeholder-based documents filled in locally, a refreshed UI and the Vercel deployment config.
 
 ## Quick start
 
