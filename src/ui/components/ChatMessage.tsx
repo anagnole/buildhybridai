@@ -79,25 +79,56 @@ const DOC_PATTERN = /\[DOCUMENT:([^\]]+)\]/g;
 
 function DocumentButton({ filename }: { filename: string }) {
   const displayName = filename.replace(/\.(md|txt|html|docx)$/, "").replace(/-/g, " ");
+  const [preview, setPreview] = React.useState<string | null>(null);
+  const [open, setOpen] = React.useState(false);
 
-  const handleDownload = () => {
-    // Request the .docx version
+  const download = () => {
     const a = document.createElement("a");
     a.href = `/api/documents/${filename}`;
     a.download = filename.replace(/\.(md|txt)$/, ".docx");
     a.click();
   };
 
+  const show = async () => {
+    setOpen(true);
+    if (preview !== null) return;
+    try {
+      const res = await fetch(`/api/documents/${encodeURIComponent(filename)}/text`);
+      const body = (await res.json()) as { content?: string };
+      setPreview(body.content ?? "The document couldn't be loaded.");
+    } catch {
+      setPreview("The document couldn't be loaded.");
+    }
+  };
+
   return (
-    <button className="doc-download-btn" onClick={handleDownload}>
-      <span className="doc-download-icon">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-          <path d="M8 1v9m0 0L5 7m3 3l3-3M2 12v1.5A1.5 1.5 0 003.5 15h9a1.5 1.5 0 001.5-1.5V12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
-      </span>
-      <span className="doc-download-label">{displayName}</span>
-      <span className="doc-download-format">.docx</span>
-    </button>
+    <>
+      <button className="doc-download-btn" onClick={show}>
+        <span className="doc-download-icon">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M4 1.5h5.5L13 5v9a1.5 1.5 0 01-1.5 1.5h-7A1.5 1.5 0 013 14V3a1.5 1.5 0 011-1.5zM9 1.5V5h4" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
+          </svg>
+        </span>
+        <span className="doc-download-label">{displayName}</span>
+        <span className="doc-download-format">Open</span>
+      </button>
+      {open && (
+        <div className="doc-preview-backdrop" onClick={() => setOpen(false)}>
+          <div className="doc-preview" role="dialog" aria-label={displayName} onClick={(e) => e.stopPropagation()}>
+            <div className="doc-preview-header">
+              <span className="doc-preview-title">{displayName}</span>
+              <div className="doc-preview-actions">
+                <button type="button" className="doc-preview-download" onClick={download}>Download .docx</button>
+                <button type="button" className="doc-preview-close" onClick={() => setOpen(false)} aria-label="Close">×</button>
+              </div>
+            </div>
+            <div className="doc-preview-page">
+              {preview === null ? <p className="doc-preview-loading">Loading…</p> : <Markdown remarkPlugins={[remarkGfm]}>{preview}</Markdown>}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

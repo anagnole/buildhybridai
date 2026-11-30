@@ -8,7 +8,7 @@ import {
 } from "docx";
 
 const PROJECT_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
-const DOCS_DIR = join(PROJECT_ROOT, "data/documents");
+const DOCS_DIR = process.env.VERCEL ? "/tmp/documents" : join(PROJECT_ROOT, "data/documents");
 
 /** Convert markdown text to docx Document */
 function mdToDocx(markdown: string): Document {
@@ -166,6 +166,19 @@ export const documentRoutes: FastifyPluginAsync = async (app) => {
       }
     }
     return reply.status(409).send({ error: "Too many documents with this name" });
+  });
+
+  app.get<{ Params: { id: string } }>("/documents/:id/text", async (req, reply) => {
+    const baseName = lookupBaseName(req.params.id);
+    if (!baseName) return reply.status(404).send({ error: "Document not found" });
+    for (const ext of [".md", ".txt"]) {
+      try {
+        return { name: baseName, content: await readFile(join(DOCS_DIR, baseName + ext), "utf-8") };
+      } catch {
+        continue;
+      }
+    }
+    return reply.status(404).send({ error: "Document not found" });
   });
 
   // Serve a document as .docx

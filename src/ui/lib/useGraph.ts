@@ -85,8 +85,9 @@ export function useGraph(): UseGraphReturn {
       try {
         const results = await searchGraphNodes(term, preferredType ? 25 : 1);
         const wanted = results.filter((r) => r.type === preferredType);
+        const words = term.toLowerCase().split(/\s+/).filter(Boolean);
         const named = wanted
-          .filter((r) => r.label.toLowerCase().includes(term.toLowerCase()))
+          .filter((r) => words.every((w) => r.label.toLowerCase().includes(w)))
           .sort((a, b) => a.label.length - b.label.length);
         const match = named[0] ?? wanted[0] ?? results[0];
         if (match) {

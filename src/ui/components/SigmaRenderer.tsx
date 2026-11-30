@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Sigma from "sigma";
 import { drawDiscNodeLabel } from "sigma/rendering";
-import type { NodeHoverDrawingFunction } from "sigma/rendering";
+import type { NodeHoverDrawingFunction, NodeLabelDrawingFunction } from "sigma/rendering";
 import Graph from "graphology";
 import type { DateRange } from "./GraphPanel.js";
 
@@ -23,13 +23,41 @@ function edgeInDateRange(graph: Graph, edge: string, dateRange: DateRange): bool
 }
 
 /** Label colors from the app's theme (CSS variables), so labels stay readable in dark and light mode. */
-function themeColors(): { text: string; surface: string } {
+function themeColors(): { text: string; surface: string; halo: string; edge: string; edgeStrong: string } {
   const css = getComputedStyle(document.documentElement);
+  const dark = document.documentElement.dataset.theme !== "light";
   return {
     text: css.getPropertyValue("--text").trim() || "#e4e4e7",
     surface: css.getPropertyValue("--surface").trim() || "#1a1d27",
+    halo: css.getPropertyValue("--graph-empty-bg").trim() || "#0e1117",
+    edge: dark ? "rgba(150, 160, 185, 0.22)" : "rgba(70, 80, 100, 0.22)",
+    edgeStrong: dark ? "rgba(170, 190, 230, 0.6)" : "rgba(60, 90, 150, 0.55)",
   };
 }
+
+const LABEL_MAX = 26;
+
+function shortLabel(label: unknown): string {
+  if (typeof label !== "string") return "";
+  return label.length > LABEL_MAX ? label.slice(0, LABEL_MAX - 1).trimEnd() + "…" : label;
+}
+
+const drawLabel: NodeLabelDrawingFunction = (context, data, settings) => {
+  if (!data.label) return;
+  const size = settings.labelSize;
+  context.font = `${settings.labelWeight} ${size}px ${settings.labelFont}`;
+  const x = data.x + data.size + 5;
+  const y = data.y + size / 3;
+  const colors = themeColors();
+  context.lineWidth = 3;
+  context.lineJoin = "round";
+  context.globalAlpha = 0.6;
+  context.strokeStyle = colors.halo;
+  context.strokeText(data.label, x, y);
+  context.globalAlpha = 1;
+  context.fillStyle = colors.text;
+  context.fillText(data.label, x, y);
+};
 
 /**
  * Sigma's hover label, with the theme's surface color behind it instead of
@@ -44,6 +72,8 @@ const drawHover: NodeHoverDrawingFunction = (context, data, settings) => {
   context.shadowBlur = 8;
   context.shadowColor = "#000";
   const PADDING = 2;
+  const full = (data as { fullLabel?: string }).fullLabel;
+  if (typeof full === "string") data = { ...data, label: full };
   if (typeof data.label === "string") {
     const boxWidth = Math.round(context.measureText(data.label).width + 5);
     const boxHeight = Math.round(size + 2 * PADDING);
@@ -74,6 +104,7 @@ export function SigmaRenderer({ graph, selectedNode, hiddenTypes, dateRange, onC
   const selectedRef = useRef<string | null>(null);
   const hiddenRef = useRef<Set<string>>(hiddenTypes);
   const dateRef = useRef<DateRange>(dateRange);
+  const hoveredRef = useRef<string | null>(null);
   /** Set when the browser can't give Sigma a WebGL context (GPU off or blocked). */
   const [webglError, setWebglError] = useState<string | null>(null);
   selectedRef.current = selectedNode;
@@ -92,29 +123,38 @@ export function SigmaRenderer({ graph, selectedNode, hiddenTypes, dateRange, onC
       renderEdgeLabels: true,
       labelColor: { color: themeColors().text },
       defaultDrawNodeHover: drawHover,
-      labelSize: 12,
-      labelRenderedSizeThreshold: 6,
-      defaultEdgeType: "arrow",
-      edgeLabelSize: 9,
+      defaultDrawNodeLabel: drawLabel,
+      labelFont: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      labelWeight: "500",
+      labelSize: 11.5,
+      labelRenderedSizeThreshold: 4,
+      labelDensity: 0.9,
+      labelGridCellSize: 110,
+      defaultEdgeType: "line",
+      edgeLabelSize: 9.5,
+      edgeLabelColor: { color: themeColors().text },
+      stagePadding: 80,
       zIndex: true,
       nodeReducer: (node, data) => {
         const sel = selectedRef.current;
         const hidden = hiddenRef.current;
-        const res = { ...data };
+        const res: Record<string, any> = { ...data, fullLabel: data.label, label: shortLabel(data.label) };
 
         if (hidden.has(data.nodeType as string)) {
           res.hidden = true;
           return res;
         }
 
+        if (node === hoveredRef.current) res.zIndex = 20;
+
         if (sel) {
           if (node === sel) {
             res.highlighted = true;
-            res.label = data.label;
+            res.label = shortLabel(data.label);
             res.zIndex = 10;
             res.forceLabel = true;
           } else if (graph.hasEdge(node, sel) || graph.hasEdge(sel, node)) {
-            res.label = data.label;
+            res.label = shortLabel(data.label);
             res.forceLabel = true;
             res.zIndex = 5;
           } else {
@@ -129,9 +169,13 @@ export function SigmaRenderer({ graph, selectedNode, hiddenTypes, dateRange, onC
         const sel = selectedRef.current;
         const hidden = hiddenRef.current;
         const dr = dateRef.current;
-        const res = { ...data };
+        const hovered = hoveredRef.current;
+        const colors = themeColors();
+        const res: Record<string, any> = { ...data, type: "line", size: 0.8, color: colors.edge };
 
         const [source, target] = graph.extremities(edge);
+        const touchesHovered = hovered !== null && (source === hovered || target === hovered);
+        if (!touchesHovered) res.label = "";
         const sourceType = graph.getNodeAttribute(source, "nodeType") as string;
         const targetType = graph.getNodeAttribute(target, "nodeType") as string;
 
@@ -148,7 +192,8 @@ export function SigmaRenderer({ graph, selectedNode, hiddenTypes, dateRange, onC
 
         if (sel) {
           if (source === sel || target === sel) {
-            res.size = 2.5;
+            res.size = 1.3;
+            res.color = colors.edgeStrong;
             res.zIndex = 5;
           } else {
             res.color = "#1a1d2715";
@@ -156,6 +201,11 @@ export function SigmaRenderer({ graph, selectedNode, hiddenTypes, dateRange, onC
             res.size = 0.5;
             res.zIndex = 0;
           }
+        }
+        if (touchesHovered) {
+          res.size = 1.6;
+          res.color = colors.edgeStrong;
+          res.zIndex = 10;
         }
         return res;
       },
@@ -175,10 +225,24 @@ export function SigmaRenderer({ graph, selectedNode, hiddenTypes, dateRange, onC
       onClickNode("");
     });
 
+    renderer.on("enterNode", ({ node }) => {
+      hoveredRef.current = node;
+      renderer.refresh({ skipIndexation: true });
+    });
+
+    renderer.on("leaveNode", () => {
+      hoveredRef.current = null;
+      renderer.refresh({ skipIndexation: true });
+    });
+
     sigmaRef.current = renderer;
 
     // Follow the theme toggle (App sets data-theme on <html>).
-    const themeObserver = new MutationObserver(() => renderer.setSetting("labelColor", { color: themeColors().text }));
+    const themeObserver = new MutationObserver(() => {
+      renderer.setSetting("labelColor", { color: themeColors().text });
+      renderer.setSetting("edgeLabelColor", { color: themeColors().text });
+      renderer.refresh();
+    });
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
     return () => {

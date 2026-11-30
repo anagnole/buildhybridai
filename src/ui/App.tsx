@@ -10,7 +10,7 @@ import { useGraph } from "./lib/useGraph.js";
 
 function App() {
   const [theme, setTheme] = useState<"light" | "dark">(() => {
-    return (localStorage.getItem("ehr-theme") as "light" | "dark") ?? "dark";
+    return (localStorage.getItem("ehr-theme") as "light" | "dark") ?? "light";
   });
 
   const { messages, status, phase, setupError, send, askCloud, pending, confirmPending, cancelPending, toolEvents, onDevice } = useChat();
@@ -98,7 +98,13 @@ function App() {
   return (
     <div className="app-layout">
       <div className="app-header">
-        <div className="app-title">EHR Clinical Assistant</div>
+        <div className="app-brand">
+          <img className="app-mark" src="/favicon.svg" alt="" aria-hidden="true" />
+          <div>
+            <div className="app-title">EHR Clinical Assistant</div>
+            <div className="app-subtitle">Gemini Nano on this device · Gemini in the cloud · Firebase AI Logic</div>
+          </div>
+        </div>
         <div className="app-header-actions">
           <button
             className="header-nav-btn"

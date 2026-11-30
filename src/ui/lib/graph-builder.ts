@@ -28,8 +28,8 @@ export function mergeSubgraph(graph: Graph, subgraph: Subgraph): void {
     ) {
       graph.addEdgeWithKey(key, edge.source, edge.target, {
         label: edge.type,
-        type: "arrow",
-        size: 1,
+        type: "line",
+        size: 0.8,
       });
     }
   }
@@ -38,7 +38,7 @@ export function mergeSubgraph(graph: Graph, subgraph: Subgraph): void {
 export function updateNodeSizes(graph: Graph): void {
   graph.forEachNode((node) => {
     const degree = graph.degree(node);
-    graph.setNodeAttribute(node, "size", 5 + Math.min(degree * 2, 30));
+    graph.setNodeAttribute(node, "size", 5 + Math.min(Math.sqrt(degree) * 3, 13));
   });
 }
 
@@ -54,5 +54,5 @@ export function runLayout(graph: Graph): void {
     },
   });
 
-  noverlap.assign(graph, 50);
+  noverlap.assign(graph, { maxIterations: 120, settings: { margin: 6, ratio: 1.6 } });
 }
