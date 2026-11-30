@@ -26,7 +26,7 @@ A ready-to-run **200-patient graph ships in the repo** (`data/ehr-tier200.kuzu`)
 
 ## Built for #BuildHybridAI
 
-Built by Leonidas Anagnou and Christos for the [#BuildHybridAI hackathon](https://firebasehybridaihackathon.devpost.com/).
+Built by Leonidas Anagnou and Christos Lasdas for the [#BuildHybridAI hackathon](https://firebasehybridaihackathon.devpost.com/).
 
 **What existed before.** The app began as Leonidas's thesis project (June 2026): the Kuzu graph of 200 synthetic patients, the Fastify server with 18 clinical tools, the React chat with the Sigma.js graph view, and the document templates. Its AI layer was Claude (through the Claude CLI and MCP) and local models through Ollama, and patient identities were sent to the model as they were.
 
