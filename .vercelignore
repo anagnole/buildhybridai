@@ -1,0 +1,7 @@
+node_modules
+dist
+.env
+.env.*
+brag-output
+data/documents/*
+!data/documents/.gitkeep

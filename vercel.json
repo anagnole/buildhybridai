@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "node node_modules/kuzu/install.js && npm run ui:build",
+  "outputDirectory": "dist/ui",
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "{data/**,node_modules/kuzu/kuzujs.node}",
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
